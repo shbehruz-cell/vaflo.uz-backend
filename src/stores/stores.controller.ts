@@ -1,11 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuditCtx } from '../common/decorators/audit-ctx.decorator.js';
 import { CurrentUser, RequirePermissions } from '../common/decorators/auth.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import type { AuditContext } from '../audit/audit.service.js';
 import { StoresService } from './stores.service.js';
-import { CreateRegisterDto, CreateWarehouseDto, UpdateRegisterDto, UpdateStoreDto, UpdateWarehouseDto } from './dto.js';
+import { CreateRegisterDto, CreateWarehouseDto, ReceiptTemplateDto, UpdateRegisterDto, UpdateStoreDto, UpdateWarehouseDto } from './dto.js';
 
 @ApiTags('stores')
 @ApiBearerAuth()
@@ -21,6 +21,18 @@ export class StoresController {
   @Patch('stores/current')
   update(@CurrentUser() user: AuthUser, @Body() dto: UpdateStoreDto, @AuditCtx() ctx: AuditContext) {
     return this.service.update(user, dto, ctx);
+  }
+
+  /** Chek shabloni — barcha kassirlar o‘qiydi (chop etish uchun). */
+  @Get('stores/current/receipt-template')
+  receiptTemplate(@CurrentUser() user: AuthUser) {
+    return this.service.receiptTemplate(user);
+  }
+
+  /** Chek shablonini saqlash (faqat egasi). */
+  @Put('stores/current/receipt-template')
+  saveReceiptTemplate(@CurrentUser() user: AuthUser, @Body() dto: ReceiptTemplateDto, @AuditCtx() ctx: AuditContext) {
+    return this.service.saveReceiptTemplate(user, dto, ctx);
   }
 
   @Get('warehouses')

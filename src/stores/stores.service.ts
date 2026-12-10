@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService, type AuditContext } from '../audit/audit.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { CreateRegisterDto, CreateWarehouseDto, UpdateRegisterDto, UpdateStoreDto, UpdateWarehouseDto } from './dto.js';
+import type { CreateRegisterDto, CreateWarehouseDto, ReceiptTemplateDto, UpdateRegisterDto, UpdateStoreDto, UpdateWarehouseDto } from './dto.js';
 
 function assertOwner(user: AuthUser) {
   if (user.roleKey !== 'owner') throw new ForbiddenException('Bu amal faqat egasi uchun');
@@ -52,6 +52,26 @@ export class StoresService {
       });
       await this.audit.log(ctx, { action: 'store.updated', entityType: 'Store', entityId: store.id, metadata: { changed } }, tx);
       return store;
+    });
+  }
+
+  /** `settings.receiptTemplate` — chek muharririda yaratilgan shablon (yo‘q bo‘lsa `null`). */
+  async receiptTemplate(user: AuthUser) {
+    const store = await this.prisma.store.findFirst({ where: { id: user.storeId }, select: { settings: true } });
+    if (!store) throw new NotFoundException('Do‘kon topilmadi');
+    const settings = (store.settings ?? {}) as Record<string, unknown>;
+    return { template: settings.receiptTemplate ?? null };
+  }
+
+  async saveReceiptTemplate(user: AuthUser, dto: ReceiptTemplateDto, ctx: AuditContext) {
+    assertOwner(user);
+    return this.prisma.$transaction(async (tx) => {
+      const store = await tx.store.findFirst({ where: { id: user.storeId }, select: { settings: true } });
+      if (!store) throw new NotFoundException('Do‘kon topilmadi');
+      const settings = { ...((store.settings ?? {}) as Record<string, unknown>), receiptTemplate: dto.template };
+      await tx.store.update({ where: { id: user.storeId }, data: { settings: settings as Prisma.InputJsonValue } });
+      await this.audit.log(ctx, { action: 'store.receipt_template_updated', entityType: 'Store', entityId: user.storeId }, tx);
+      return { template: dto.template };
     });
   }
 
