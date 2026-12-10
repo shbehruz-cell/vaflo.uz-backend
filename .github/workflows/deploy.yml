@@ -35,30 +35,29 @@ jobs:
           port: 22
           envs: ACTION
           script: |
-            cd /home/vaflo.uz
+            APP=/root/vaflo
             echo "ACTION=$ACTION"
 
             if [ "$ACTION" = "deploy" ]; then
-              # Server xavfsizligi va git ziddiyatlarini oldini olish uchun
-              git fetch --all
+              # Xato bo'lsa to'xtaydi: yarim build bilan pm2 qayta ishga tushmaydi
+              set -euo pipefail
+              cd "$APP/backend"
+              git fetch origin main
+              # .env git'da yo'q (gitignore), reset unga tegmaydi
               git reset --hard origin/main
-
-              # Agar sizda deploy.sh skripti bo'lsa uni ishga tushiradi
-              if [ -f deploy.sh ]; then
-                chmod +x deploy.sh
-                ./deploy.sh
-              else
-                # Skript bo'lmasa, PM2 orqali loyihani yangilaydi
-                pm2 reload ecosystem.config.cjs --env production
-              fi
+              npm ci --no-audit --no-fund
+              npx prisma migrate deploy
+              npm run build
+              pm2 restart backend --update-env
+              set +e
             fi
 
             # ===== Diagnostika (faqat o'qish; .env QIYMATLARI hech qachon chiqarilmaydi) =====
-            echo "--- kataloglar"; ls -la /home/vaflo.uz | head -30
+            echo "--- kataloglar"; ls -la "$APP" | head -30
             echo "--- pm2 ro'yxati"; pm2 ls
             echo "--- pm2 describe backend"; pm2 describe backend 2>/dev/null | grep -E 'script|cwd|status|restarts|error log|out log' || true
             echo "--- portlar"; (ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) | grep -E ':(3000|3001|4000|4001) ' || true
-            ENV_FILE=$(grep -lsE '^JWT_ACCESS_SECRET=' /home/vaflo.uz/.env /home/vaflo.uz/*/.env 2>/dev/null | head -1 || true)
+            ENV_FILE=$(grep -lsE '^JWT_ACCESS_SECRET=' "$APP"/backend/.env 2>/dev/null | head -1 || true)
             echo "--- backend .env: ${ENV_FILE:-topilmadi} (faqat kalit nomlari va qiymat uzunligi)"
             if [ -n "$ENV_FILE" ]; then
               grep -E '^[A-Z_]+=' "$ENV_FILE" | awk -F= '{v=substr($0,length($1)+2); gsub(/"/,"",v); printf "%s len=%d\n",$1,length(v)}'
