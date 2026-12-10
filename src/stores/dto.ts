@@ -36,6 +36,12 @@ export class UpdateStoreDto {
   @ApiPropertyOptional() @IsOptional() @IsObject() @MaxJsonSize(20_000) settings?: Record<string, unknown>;
 }
 
+/** Chek shabloni (chek muharriri). Tuzilishi frontendda tekshiriladi; bu yerda faqat hajm cheklanadi (logo rasmlari uchun). */
+export class ReceiptTemplateDto {
+  @ApiProperty() @IsObject() @MaxJsonSize(1_000_000, { message: 'Chek shabloni juda katta (1 MB dan oshmasin)' })
+  template!: Record<string, unknown>;
+}
+
 export class CreateWarehouseDto {
   @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) name!: string;
   @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(30) code!: string;
